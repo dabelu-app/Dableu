@@ -14,6 +14,9 @@ const HOURS_COL = 'hoursLog';
 // שעון רץ — מסמך אחד לכל עובדת. נשמר בשרת כדי שלא יאבד בסגירת האפליקציה או במעבר מכשיר
 const TIMER_COL = 'activeTimers';
 const MIN_TIMER_MS = 60000;
+// שעון ששכחו לעצור: מעל הסף הזה אנחנו כבר לא מאמינים למדידה.
+// בלי חסם, שעון שנשאר רץ מיום שישי עד ראשון נרשם כ-72 שעות עבודה.
+const MAX_TIMER_MS = 12 * 3600000;
 
 function fsStr(v) { return { stringValue: String(v) }; }
 function fsInt(v) { return { integerValue: String(Number(v)) }; }
@@ -88,6 +91,10 @@ async function closeTimer(userId, employeeId, timer) {
 
   if (endMs - startMs < MIN_TIMER_MS) {
     result = { ...base, tooShort: true, seconds: Math.max(0, Math.round((endMs - startMs) / 1000)) };
+  } else if (endMs - startMs > MAX_TIMER_MS) {
+    // לא שומרים מדידה שכנראה שגויה — עדיף לבקש מהעובדת את השעות בפועל
+    result = { ...base, tooLong: true, startedAt: timer.startedAt,
+               hours: Math.round((endMs - startMs) / 360000) / 10 };
   } else {
     const minutes = Math.round((endMs - startMs) / 60000);
     // מזהה קבוע לפי זמן ההתחלה — לחיצה חוזרת לא תיצור רשומה כפולה

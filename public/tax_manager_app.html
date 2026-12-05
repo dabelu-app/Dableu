@@ -4391,8 +4391,11 @@ async function wtStartClient(id){
   try{
     const j=await _wtSend('POST',{action:'start',clientId:c.id,clientName:c.name});
     _wtApply(j.active);
-    const prev=j.closed&&!j.closed.tooShort?' · נשמרו '+_fmtHHMM(j.closed.minutes)+' אצל '+j.closed.clientName:'';
+    const cl=j.closed;
+    const prev=cl&&!cl.tooShort&&!cl.tooLong?' · נשמרו '+_fmtHHMM(cl.minutes)+' אצל '+cl.clientName:'';
     toast('▶ התחלת עבודה — '+c.name+prev);
+    // שעון קודם שנשאר רץ יותר מדי זמן — לא נשמר, מבקשים את השעות בפועל
+    if(cl&&cl.tooLong) wtOpenEntry('',cl.clientId,_wtLongHint(cl));
   }catch(e){ toast('⚠️ השעון לא הופעל — בדקי חיבור ונסי שוב'); }
   S._wtBusy=false; _wtRerender();
   _wtReload();
@@ -4405,12 +4408,24 @@ async function wtStopClient(){
     _wtApply(null);
     if(j.none) toast('השעון כבר נעצר ממכשיר אחר');
     else if(j.tooShort) wtOpenEntry('',j.clientId,'עברה פחות מדקה מאז הלחיצה על התחלה, ולכן לא נשמר כלום. אם כבר עבדת, הזיני כאן את השעות בפועל.');
+    else if(j.tooLong)  wtOpenEntry('',j.clientId,_wtLongHint(j));
     else toast('✅ נשמרו '+_fmtHHMM(j.minutes)+' שעות — '+j.clientName);
   }catch(e){ toast('⚠️ לא נשמר. השעון ממשיך לרוץ — נסי שוב'); }
   S._wtBusy=false; _wtRerender();
   _wtReload();
 }
 // ── הזנה ידנית ותיקון רשומה: משעה עד שעה ──
+// הודעה לשעון ששכחו לעצור. מציינת מתי התחיל, כדי שקל יהיה להיזכר.
+function _wtLongHint(j){
+  let when='';
+  if(j.startedAt){
+    const d=new Date(j.startedAt);
+    if(!isNaN(d)) when=' (התחיל ב-'+d.toLocaleString('he-IL',
+      {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+')';
+  }
+  return 'השעון רץ '+(j.hours||'')+' שעות'+when+' — כנראה נשכח פתוח, ולכן לא נשמר כלום. '+
+         'הזיני כאן את השעות שעבדת בפועל.';
+}
 function wtCloseEntry(){ document.getElementById('m-wt-entry')?.remove(); }
 function wtOpenEntry(id,clientId,hint){
   const e=id?(S._workerHoursList||[]).find(x=>x.id===id):null;
